@@ -195,15 +195,15 @@ test("cancelling a pending request ends it through the signal the request was gi
 
 test("cancelling while the last failure's body is read reports cancellation", async () => {
   const controller = new AbortController();
-  const failing = () => ({
-    ok: false,
+  const failing = () => new Response(new ReadableStream({
+    pull(stream) {
+      controller.abort();
+      stream.error(new DOMException("aborted", "AbortError"));
+    }
+  }), {
     status: 503,
     // A long Retry-After means no further attempt, so the search itself must report the cancellation.
-    headers: new Headers({ "retry-after": "3600" }),
-    json: () => {
-      controller.abort();
-      return Promise.reject(new DOMException("aborted", "AbortError"));
-    },
+    headers: { "retry-after": "3600" },
   });
   await hasCode(build(async () => failing()).search({ query: "q" }, controller.signal), "WEB_ABORTED");
 });

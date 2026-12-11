@@ -10,26 +10,35 @@ class WebError extends Error {
 }
 
 const KEY = "test-key-not-a-real-credential";
+const PROXY_KEY = "test-proxy-key";
 const item = (url, rank, extra = {}) => ({ url, title: `t${rank}`, description: `d${rank}`, snippets: [`s${rank}a`, `s${rank}b`], date: null, rank, ...extra });
 const execution = result => ({ type: "tool.execution", name: "web_search", info: { result: typeof result === "string" ? result : JSON.stringify(result) } });
 const message = { type: "message.output", content: "done" };
 const ok = outputs => new Response(JSON.stringify({ outputs }), { status: 200 });
 const fail = (status, body = {}, headers = {}) => new Response(JSON.stringify(body), { status, headers });
 
-function provider(replies, { key = KEY, options = {} } = {}) {
+function provider(replies, { key = KEY, proxyKey, options = {} } = {}) {
   const calls = [];
   const waits = [];
+  const reads = [];
   const queue = [...replies];
+  const values = new Map([
+    [options.apiKeyEnv ?? DEFAULTS.apiKeyEnv, key],
+    [DEFAULTS.proxyApiKeyEnv, proxyKey]
+  ]);
   return {
     calls,
     waits,
+    reads,
     provider: createSearchProvider({
       WebError,
       credentials: {
-        configured: async () => Boolean(key),
-        value: async () => {
-          if (key instanceof Error) throw key;
-          return key;
+        configured: async name => Boolean(values.get(name)),
+        value: async name => {
+          reads.push(name);
+          const value = values.get(name);
+          if (value instanceof Error) throw value;
+          return value;
         },
       },
       options: () => ({ ...DEFAULTS, ...options }),
@@ -281,8 +290,89 @@ test("cancellation wins over a rejected key", async () => {
 });
 
 test("uses the configured model and base URL", async () => {
-  const { provider: p, calls } = provider([ok([execution({})])], { options: { model: "mistral-large-4", baseURL: "http://127.0.0.1:9/v1/" } });
+  const { provider: p, calls } = provider([ok([execution({})])], {
+    proxyKey: PROXY_KEY,
+    options: { model: "mistral-large-4", baseURL: "http://127.0.0.1:9/v1/" }
+  });
   await p.search({ query: "q" });
   assert.equal(calls[0].url, "http://127.0.0.1:9/v1/conversations");
   assert.equal(calls[0].body.model, "mistral-large-4");
+});
+
+test("a proxy without its own key never reads or sends the official key", async () => {
+  for (const baseURL of [
+    "https://proxy.example/mistral",
+    "https://api.mistral.ai.proxy.example/v1",
+    "https://api.mistral.ai:8443/v1",
+    "http://localhost:8080/v1",
+  ]) {
+    const { provider: p, calls, reads } = provider([], { options: { baseURL } });
+    assert.equal(await p.ready(), false);
+    await rejectsWith(p.search({ query: "q" }), "WEB_PROVIDER_CREDENTIAL_MISSING", /MISTRAL_VIBE_PROXY_API_KEY/);
+    assert.deepEqual(reads, [DEFAULTS.proxyApiKeyEnv]);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test("a custom proxy uses its dedicated key and blocks redirects", async () => {
+  const { provider: p, calls, reads } = provider([ok([execution({})])], {
+    proxyKey: PROXY_KEY,
+    options: { baseURL: "https://proxy.example/v1" }
+  });
+  assert.equal(await p.ready(), true);
+  assert.deepEqual(await p.search({ query: "q" }), { sources: [], truncated: false });
+  assert.deepEqual(reads, [DEFAULTS.proxyApiKeyEnv]);
+  assert.equal(calls[0].url, "https://proxy.example/v1/conversations");
+  assert.equal(calls[0].init.headers.authorization, `Bearer ${PROXY_KEY}`);
+  assert.equal(calls[0].init.redirect, "error");
+});
+
+test("the proxy credential name cannot alias an official credential name", async () => {
+  for (const proxyApiKeyEnv of ["custom_official_name", "mistral_vibe_api_key", "MISTRAL_API_KEY"]) {
+    const { provider: p, calls, reads } = provider([], {
+      options: { apiKeyEnv: "CUSTOM_OFFICIAL_NAME", proxyApiKeyEnv, baseURL: "https://proxy.example/v1" }
+    });
+    assert.equal(await p.ready(), false);
+    await rejectsWith(p.search({ query: "q" }), "WEB_PROVIDER_CREDENTIAL_MISSING", /dedicated credential name/);
+    assert.deepEqual(reads, []);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test("rejects and cancels oversized streamed success and error responses without retrying", async () => {
+  for (const status of [200, 503]) {
+    let cancelled = false;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(chunk);
+        controller.enqueue(chunk);
+        controller.enqueue(new Uint8Array(1));
+      },
+      cancel() {
+        cancelled = true;
+      }
+    });
+    const response = new Response(body, { status, headers: { "content-length": "10" } });
+    const { provider: p, calls } = provider([response]);
+    await rejectsWith(p.search({ query: "q" }), "WEB_PROVIDER_ERROR", /exceeded the 2 MiB limit/);
+    assert.equal(cancelled, true);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test("a normal streamed response preserves UTF-8 split across chunks", async () => {
+  const outputs = [execution({ a: item("https://a.example/", 0, { title: "한글" }) })];
+  const bytes = new TextEncoder().encode(JSON.stringify({ outputs }));
+  const split = bytes.indexOf(0xed) + 1;
+  assert.ok(split > 0);
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes.subarray(0, split));
+      controller.enqueue(bytes.subarray(split));
+      controller.close();
+    }
+  });
+  const { provider: p } = provider([new Response(body)]);
+  assert.equal((await p.search({ query: "q" })).sources[0].title, "한글");
 });

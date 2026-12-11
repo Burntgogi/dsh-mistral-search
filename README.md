@@ -77,14 +77,18 @@ All settings are optional. Set them in your profile's `cordis.patch.yml`.
   config:
     model: mistral-small-latest
     apiKeyEnv: MISTRAL_VIBE_API_KEY
+    proxyApiKeyEnv: MISTRAL_VIBE_PROXY_API_KEY
     baseURL: https://api.mistral.ai/v1
 ```
 
 | Setting | Meaning |
 | --- | --- |
 | `model` | The model that runs the search |
-| `apiKeyEnv` | The name that holds the key. Never write the key itself |
-| `baseURL` | The Mistral API address. The key is sent to it, so only HTTPS is accepted. HTTP is allowed on localhost only |
+| `apiKeyEnv` | Credential name for `https://api.mistral.ai` on the default HTTPS port |
+| `proxyApiKeyEnv` | Credential name for the dedicated key required by a custom proxy |
+| `baseURL` | API address. HTTPS is required for remote hosts. HTTP is allowed on loopback |
+
+For a custom `baseURL`, store a separate proxy key under `MISTRAL_VIBE_PROXY_API_KEY` in the Harness credential store or set it in the environment before launch. Set `proxyApiKeyEnv` to use another credential name. Put credential names in the config and keep the key values in the credential store or environment.
 
 Some models do not accept the built-in web search. Measured in November 2026 with a Vibe key, `mistral-small-latest` worked, and `deepseek-v4-1-flash-1017`, `ministral-3b-latest` and `ministral-14b-latest` were refused with HTTP 400 (code 3004). Model cards can differ from this.
 
@@ -95,6 +99,7 @@ Some models do not accept the built-in web search. Measured in November 2026 wit
 - Search cards can show `<strong>` tags as text, because the plugin passes on Mistral's summary unchanged.
 - Mistral is the only engine. A failed search does not move to another engine.
 - Results come from `info.result`, a field Mistral does not document. If it goes away, the plugin uses citation chunks. If those are also missing, the plugin reports an error and does not treat the search as empty.
+- A response larger than 2 MiB fails without a retry. The limit applies to both success and error responses after decompression.
 - The plugin pins itself as `searchProvider`. If you disable it but keep the pin, searches fail with `WEB_PROVIDER_CONFIGURED_MISSING`. The Harness web search settings switch overwrites this value, so set it back to `dsh-mistral-search` if you use the switch.
 
 The plugin makes at most two attempts, each limited to 12 seconds. The wait between them is at most 5 seconds, so the total is at most 29 seconds, within the Harness's default 30-second tool limit. A response that asks for a wait longer than 5 seconds is not retried. If Mistral's model searches with different terms, the plugin keeps the results and tells the session model.

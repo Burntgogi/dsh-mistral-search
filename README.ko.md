@@ -77,14 +77,18 @@ Mistral 웹 검색은 무료가 아닙니다. Mistral 문서에 따르면 모든
   config:
     model: mistral-small-latest
     apiKeyEnv: MISTRAL_VIBE_API_KEY
+    proxyApiKeyEnv: MISTRAL_VIBE_PROXY_API_KEY
     baseURL: https://api.mistral.ai/v1
 ```
 
 | 설정 | 의미 |
 | --- | --- |
 | `model` | 검색을 실행할 모델 |
-| `apiKeyEnv` | 키가 저장된 이름. 키 자체를 적지 마세요 |
-| `baseURL` | Mistral API 주소. 키가 이 주소로 전송되므로 HTTPS만 받습니다. HTTP는 localhost에서만 허용합니다 |
+| `apiKeyEnv` | 기본 HTTPS 포트를 사용하는 `https://api.mistral.ai`의 자격 증명 이름 |
+| `proxyApiKeyEnv` | 사용자 지정 프록시에 필요한 전용 키의 자격 증명 이름 |
+| `baseURL` | API 주소. 원격 호스트는 HTTPS를 사용해야 합니다. HTTP는 루프백 주소에서 허용합니다 |
+
+사용자 지정 `baseURL`을 쓰려면 별도의 프록시 키를 Harness 자격 증명 저장소에 `MISTRAL_VIBE_PROXY_API_KEY` 이름으로 넣거나, 실행 전에 환경 변수로 설정하세요. 다른 이름을 쓰려면 `proxyApiKeyEnv`를 바꾸세요. 설정 파일에는 자격 증명 이름만 넣으세요.
 
 내장 웹 검색을 받지 않는 모델도 있습니다. 2026년 11월에 Vibe 키로 측정한 결과, `mistral-small-latest`는 동작했고 `deepseek-v4-1-flash-1017`, `ministral-3b-latest`, `ministral-14b-latest`는 HTTP 400(code 3004)으로 거부됐습니다. 모델 카드와 다를 수 있습니다.
 
@@ -95,6 +99,7 @@ Mistral 웹 검색은 무료가 아닙니다. Mistral 문서에 따르면 모든
 - 검색 카드에 `<strong>` 태그가 글자로 보일 수 있습니다. Mistral이 준 요약을 그대로 넘기기 때문입니다.
 - 검색 엔진은 Mistral 하나입니다. 실패해도 다른 엔진으로 넘어가지 않습니다.
 - 결과는 Mistral 문서에 없는 `info.result` 필드에서 읽습니다. 이 필드가 사라지면 인용 정보를 대신 쓰고, 그것도 없으면 빈 검색으로 처리하지 않고 오류를 냅니다.
+- 압축을 푼 응답이 2 MiB를 초과하면 재시도 없이 오류를 반환합니다. 성공 응답과 오류 응답 모두에 적용합니다.
 - 플러그인은 자신을 `searchProvider`로 고정합니다. 끄기만 하고 고정을 남기면 검색이 `WEB_PROVIDER_CONFIGURED_MISSING`으로 실패합니다. Harness의 웹 검색 설정 스위치를 쓰면 이 값을 덮어쓰므로 `dsh-mistral-search`로 되돌리세요.
 
 시도는 두 번까지 하고 시도당 12초로 제한합니다. 사이 대기는 최대 5초라서 모두 합쳐도 29초이고, Harness의 기본 도구 제한 시간인 30초 안에 끝납니다. 5초 넘게 기다리라는 응답은 재시도하지 않습니다. Mistral 모델이 요청과 다른 검색어를 쓰면 결과를 유지하고 그 사실을 모델에게 알립니다.
