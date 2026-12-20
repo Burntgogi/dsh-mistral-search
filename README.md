@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="#update-and-remove"><img src="https://img.shields.io/badge/DSH-verified%200.2.2--rc.1-1f6feb" alt="Verified on DSH 0.2.2-rc.1"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-lightgrey" alt="License: MITNC-1.0"></a>
 </p>
 
 <p align="center">
@@ -136,6 +136,6 @@ The code is in `lib/search.js` and `lib/index.js`. `npm test` runs offline and n
 
 ## License
 
-[MIT License](LICENSE) · Copyright (c) 2026 Burntgogi
+[MITNC-1.0](LICENSE) · Copyright (c) 2026 Burntgogi
 
 DeepSeek and DeepSeek Harness are trademarks of DeepSeek. Mistral is a trademark of Mistral AI.

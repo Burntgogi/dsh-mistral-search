@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="#업데이트와-제거"><img src="https://img.shields.io/badge/DSH-verified%200.2.2--rc.1-1f6feb" alt="확인한 버전: DSH 0.2.2-rc.1"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="라이선스: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-lightgrey" alt="라이선스: MITNC-1.0"></a>
 </p>
 
 <p align="center">
@@ -136,6 +136,6 @@ Windows 11, Node.js 24, DeepSeek Harness 0.2.2-rc.1에서 시험했습니다.
 
 ## 라이선스
 
-[MIT 라이선스](LICENSE) · Copyright (c) 2026 Burntgogi
+[MITNC-1.0 라이선스](LICENSE) · Copyright (c) 2026 Burntgogi
 
 DeepSeek과 DeepSeek Harness는 DeepSeek의 상표이고, Mistral은 Mistral AI의 상표입니다.
